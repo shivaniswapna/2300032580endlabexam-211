@@ -1,0 +1,58 @@
+# docker-compose.yml
+version: "3.8"
+
+services:
+  hms-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hospital-backend:latest
+    container_name: hms-backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Spring Boot datasource settings (override if your app expects different names)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/hmsdb
+      SPRING_DATASOURCE_USERNAME: hmsuser
+      SPRING_DATASOURCE_PASSWORD: hms_pass
+      # Optional Spring flags - safe defaults; remove/change if your app already sets them
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: postgres:14
+    container_name: hms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hmsdb
+      POSTGRES_USER: hmsuser
+      POSTGRES_PASSWORD: hms_pass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"   # optional (exposes DB to host)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  adminer:
+    image: adminer:latest
+    container_name: hms-adminer
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    depends_on:
+      - db
+
+volumes:
+  db_data:
